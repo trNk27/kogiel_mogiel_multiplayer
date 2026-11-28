@@ -15,6 +15,7 @@ import {
   botIds,
   botsFor,
   botName,
+  handoffs,
   isBot,
   pickSentences,
   revealMs,
@@ -77,7 +78,9 @@ export class TelephoneGame implements Game {
   ) {
     const ai = !!(host.aiAvailable && host.ai && !host.noTv);
     this.bots = ai ? botIds(botsFor(ids.length, host.options.telBots)) : [];
-    this.tel = new Telephone(seating(ids, Math.random, this.bots), host.short, this.bots);
+    const seats = seating(ids, Math.random, this.bots);
+    // A fresh handoff order too: the pages jump a different number of seats each step.
+    this.tel = new Telephone(seats, host.short, this.bots, handoffs(seats.length, host.short));
     // Each bot gets a colour nobody is wearing (they share the last one if the room runs out).
     const free = PLAYER_COLORS.map((c) => c.id).filter((c) => !ids.some((id) => host.player(id)?.color === c));
     this.bots.forEach((id, i) => this.botColors.set(id, free[i] ?? free[free.length - 1] ?? 'sourcream'));
@@ -372,10 +375,13 @@ export class TelephoneGame implements Game {
           input,
         };
       }
-      case 'pass':
-        return wait('Pass it on!', `Next: ${KIND_ICON[stepKind(this.tel.step)]} ${stepKind(this.tel.step) === 'draw' ? 'draw what you get' : 'say what you see'}`, 'wow', {
+      case 'pass': {
+        const from = this.tel.left.has(id) ? null : this.tel.from(id);
+        const next = `${KIND_ICON[stepKind(this.tel.step)]} ${stepKind(this.tel.step) === 'draw' ? 'draw what you get' : 'say what you see'}`;
+        return wait('Pass it on!', from ? `Next: ${next} – from ${this.name(from)}` : `Next: ${next}`, 'wow', {
           note: `Step ${this.tel.step + 1} / ${steps}`,
         });
+      }
       case 'show': {
         const note = `Chain ${this.chain + 1} / ${this.tel.n}`;
         if (id === this.vip()) {
@@ -495,7 +501,7 @@ export class TelephoneGame implements Game {
         {this.track()}
         <h2 class="bz-title tel-title">{title}</h2>
         <p class="bz-sub">{sub}</p>
-        <div class={`tel-ring ${passing ? 'passing' : ''} ${this.tel.seats.length > 8 ? 'many' : ''}`}>
+        <div class={`tel-ring ${passing ? 'passing' : ''} ${this.tel.seats.length > 8 ? 'many' : ''}`} ref={passing ? (el) => this.aimPages(el) : undefined}>
           {this.tel.seats.map((id) => {
             const gone = this.tel.left.has(id);
             const done = !passing && this.tel.has(id) && !gone;
@@ -512,6 +518,29 @@ export class TelephoneGame implements Game {
         </div>
       </div>
     );
+  }
+
+  /**
+   * "Pass it on!": point every page at the pierogi it really goes to this step (the chains jump a
+   * different number of seats each time). Measured with offsetLeft/Top, which the TV's stage scaling
+   * doesn't touch, and set as --dx/--dy for the tel-pass animation.
+   */
+  private aimPages(ring: HTMLElement | null) {
+    if (!ring) return;
+    const chips = Array.from(ring.querySelectorAll<HTMLElement>('.tel-chip'));
+    const n = chips.length;
+    const jump = this.tel.jump;
+    chips.forEach((chip, i) => {
+      const to = chips[(i + jump) % n];
+      const paper = chip.querySelector<HTMLElement>('.tel-paper');
+      if (!paper || !to) return;
+      const dx = to.offsetLeft + to.offsetWidth / 2 - (chip.offsetLeft + chip.offsetWidth / 2);
+      const dy = to.offsetTop - chip.offsetTop;
+      paper.style.setProperty('--dx', `${Math.round(dx)}px`);
+      paper.style.setProperty('--dy', `${Math.round(dy)}px`);
+      // A little stagger, so the room doesn't move as one block.
+      paper.style.setProperty('--delay', `${0.2 + ((i * 7) % n) * (0.25 / Math.max(1, n))}s`);
+    });
   }
 
   private by(e: Entry, small = false) {

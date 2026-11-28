@@ -14,7 +14,7 @@ export interface Spectrum {
 
 /** The Psychic's time to type a clue. */
 export const WAVE_CLUE_MS = 45_000;
-/** The guessers' time to lock in. */
+/** The guessers' time to place the dial (they can keep moving it until then). */
 export const WAVE_GUESS_MS = 30_000;
 export const WAVE_CLUE_MAX = 40;
 /** What the round plays with when the Psychic gives no clue in time. */
@@ -239,17 +239,21 @@ export class WaveMatch {
     return 'ok';
   }
 
-  /** A guesser locks in. One guess each, and the Psychic can't guess. */
+  /**
+   * A guesser places the dial. It counts straight away, and they can move it again until the guesses
+   * close (the latest one counts; the same spot again is 'ignored'). The Psychic can't guess.
+   */
   submitGuess(id: string, key: number, raw: unknown): Answer {
-    if (this.phase !== 'guess' || id === this.psychic || !this.ids.includes(id) || this.guesses.has(id)) return 'ignored';
+    if (this.phase !== 'guess' || id === this.psychic || !this.ids.includes(id)) return 'ignored';
     if (key !== this.key) return 'stale';
     const n = sanitizeGuess(raw);
     if (n === null) return 'rejected';
+    if (this.guesses.get(id) === n) return 'ignored';
     this.guesses.set(id, n);
     return 'ok';
   }
 
-  /** Everyone who is still here and connected has locked in. */
+  /** Everyone who is still here and connected has placed the dial. */
   allGuessed(connected: (id: string) => boolean = () => true): boolean {
     const active = this.guessers.filter(connected);
     return active.length > 0 && active.every((id) => this.guesses.has(id));

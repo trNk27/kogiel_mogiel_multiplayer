@@ -142,11 +142,30 @@ function AskChoice({ view, input, send }: InputProps<'choice'>) {
 
 function AskSlider({ view, input, send }: InputProps<'slider'>) {
   const mid = input.start ?? input.min + Math.round((input.max - input.min) / 2 / input.step) * input.step;
-  const [value, setValue] = useState(mid);
-  useEffect(() => setValue(mid), [view.key]);
-  if (input.sent !== null) return <Waiting label="You locked in" value={`${input.sent}${input.unit ?? ''}`} />;
+  // Live: pick up where the host has us (after a reload, say).
+  const first = input.live && input.sent !== null ? input.sent : mid;
+  const [value, setValue] = useState(first);
+  useEffect(() => setValue(first), [view.key]);
+  /** The value right now, for the "let go" handlers (state may not have re-rendered yet). */
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  /** Live: what we sent last, so letting go without moving doesn't send it again. */
+  const lastSent = useRef<number | null>(null);
+  useEffect(() => {
+    lastSent.current = input.live ? input.sent : null;
+  }, [view.key]);
+  const commit = (n = valueRef.current) => {
+    if (!input.live || n === lastSent.current) return;
+    lastSent.current = n;
+    send({ t: 'ask', key: view.key, n });
+  };
+  if (input.sent !== null && !input.live) return <Waiting label="You locked in" value={`${input.sent}${input.unit ?? ''}`} />;
   const share = (value - input.min) / Math.max(1e-9, input.max - input.min);
-  if (input.dial) return <AskDial view={view} input={input} send={send} value={value} setValue={setValue} share={share} />;
+  const set = (n: number) => {
+    valueRef.current = n;
+    setValue(n);
+  };
+  if (input.dial) return <AskDial view={view} input={input} send={send} value={value} setValue={set} share={share} commit={commit} />;
   return (
     <div class="ask-slider">
       <div class="ask-slider-value">
@@ -161,16 +180,31 @@ function AskSlider({ view, input, send }: InputProps<'slider'>) {
         step={input.step}
         value={value}
         style={{ '--fill': `${(share * 100).toFixed(1)}%` }}
-        onInput={(e) => setValue(Number((e.target as HTMLInputElement).value))}
+        onInput={(e) => set(Number((e.target as HTMLInputElement).value))}
+        onChange={(e) => commit(Number((e.target as HTMLInputElement).value))}
       />
       <div class="ask-slider-ends">
         <span>{input.left}</span>
         <span>{input.right}</span>
       </div>
-      <button class="btn btn-big btn-yolk" onClick={() => send({ t: 'ask', key: view.key, n: value })}>
-        {input.button ?? 'Lock in'}
-      </button>
+      <SliderSubmit view={view} input={input} send={send} value={value} />
     </div>
+  );
+}
+
+/** "Lock in" – or, for a live slider, a line saying whether the host has your answer yet. */
+function SliderSubmit({ view, input, send, value }: InputProps<'slider'> & { value: number }) {
+  if (input.live) {
+    return (
+      <p class={`ask-live ${input.sent !== null ? 'in' : ''}`}>
+        {input.sent !== null ? `✓ ${input.sent}${input.unit ?? ''} counts – move it again to change` : 'Let go and it counts – no need to lock in'}
+      </p>
+    );
+  }
+  return (
+    <button class="btn btn-big btn-yolk" onClick={() => send({ t: 'ask', key: view.key, n: value })}>
+      {input.button ?? 'Lock in'}
+    </button>
   );
 }
 
@@ -184,7 +218,7 @@ const dialPt = (share: number, r: number): [number, number] => {
 };
 
 /** The slider as a half circle: drag (or tap) anywhere on it to point the needle. */
-function AskDial({ view, input, send, value, setValue, share }: InputProps<'slider'> & { value: number; setValue: (n: number) => void; share: number }) {
+function AskDial({ view, input, send, value, setValue, share, commit }: InputProps<'slider'> & { value: number; setValue: (n: number) => void; share: number; commit: () => void }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragging, setDragging] = useState(false);
   const pick = (e: PointerEvent) => {
@@ -226,8 +260,14 @@ function AskDial({ view, input, send, value, setValue, share }: InputProps<'slid
           pick(e);
         }}
         onPointerMove={(e) => dragging && pick(e)}
-        onPointerUp={() => setDragging(false)}
-        onPointerCancel={() => setDragging(false)}
+        onPointerUp={() => {
+          setDragging(false);
+          commit();
+        }}
+        onPointerCancel={() => {
+          setDragging(false);
+          commit();
+        }}
       >
         <path d={`M${DX - DR - 10} ${DY} A${DR + 10} ${DR + 10} 0 0 1 ${DX + DR + 10} ${DY} Z`} fill="#2a120a" />
         <path d={`M${DX - DR} ${DY} A${DR} ${DR} 0 0 1 ${DX + DR} ${DY} Z`} fill="#fff4dc" />
@@ -243,9 +283,7 @@ function AskDial({ view, input, send, value, setValue, share }: InputProps<'slid
         <span>{input.left}</span>
         <span>{input.right}</span>
       </div>
-      <button class="btn btn-big btn-yolk" onClick={() => send({ t: 'ask', key: view.key, n: value })}>
-        {input.button ?? 'Lock in'}
-      </button>
+      <SliderSubmit view={view} input={input} send={send} value={value} />
     </div>
   );
 }

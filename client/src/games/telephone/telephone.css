@@ -57,7 +57,7 @@
   margin: 40px 0 12px;
 }
 
-/* Everybody, in passing order. */
+/* Everybody, in seating order (the pages jump a different number of seats each step). */
 .tel-ring {
   display: flex;
   flex-wrap: wrap;
@@ -104,27 +104,26 @@
 .tel-chip.done .tel-paper {
   transform: rotate(4deg);
 }
-/* "Pass it on!": every page slides over to the next pierogi. */
+/* "Pass it on!": every page flies over to the pierogi it goes to this step (--dx/--dy are set
+   from the real seat positions; the jump changes from step to step). */
 .tel-ring.passing .tel-paper {
-  animation: tel-pass 1.1s cubic-bezier(0.5, 0, 0.3, 1) 0.25s both;
+  z-index: 2;
+  animation: tel-pass 1.2s cubic-bezier(0.5, 0, 0.3, 1) var(--delay, 0.25s) both;
 }
 @keyframes tel-pass {
   0% {
     transform: translate(0, 0) rotate(-6deg);
   }
-  45% {
-    transform: translate(100px, -40px) rotate(20deg);
-    opacity: 1;
-  }
-  55% {
-    opacity: 0;
-  }
-  56% {
-    transform: translate(-100px, -40px) rotate(-20deg);
+  50% {
+    transform: translate(calc(var(--dx, 0px) * 0.5), calc(var(--dy, 0px) * 0.5 - 90px)) rotate(200deg) scale(1.15);
   }
   100% {
-    transform: translate(0, 0) rotate(-6deg);
-    opacity: 1;
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(354deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tel-ring.passing .tel-paper {
+    animation: none;
   }
 }
 
