@@ -14,7 +14,9 @@ import {
   Telephone,
   chainFor,
   cleanStrokes,
+  handoffs,
   howTo,
+  jumpAt,
   pickSentences,
   revealMs,
   sanitizeText,
@@ -106,6 +108,75 @@ describe('rotation', () => {
       });
     }
   }
+
+  for (const short of [false, true]) {
+    for (let n = 3; n <= 12; n++) {
+      it(`${n} players${short ? ' (short)' : ''}: a random handoff still gives everyone one fresh chain per step`, () => {
+        for (let seed = 1; seed <= 20; seed++) {
+          const offsets = handoffs(n, short, mulberry32(seed * 31 + n));
+          const steps = stepCount(n, short);
+          expect(offsets).toHaveLength(steps);
+          expect(offsets[0]).toBe(0);
+          for (let c = 0; c < n; c++) {
+            const seats = Array.from({ length: steps }, (_, s) => seatFor(c, s, n, offsets));
+            expect(new Set(seats).size).toBe(steps);
+            expect(seats[0]).toBe(c);
+          }
+          for (let s = 0; s < steps; s++) {
+            const seats = Array.from({ length: n }, (_, c) => seatFor(c, s, n, offsets));
+            expect(new Set(seats).size).toBe(n);
+            for (let p = 0; p < n; p++) expect(seatFor(chainFor(p, s, n, offsets), s, n, offsets)).toBe(p);
+          }
+          // the same jump twice in a row only when there's no other way (three players)
+          if (n > 3) for (let s = 2; s < steps; s++) expect(jumpAt(s, n, offsets)).not.toBe(jumpAt(s - 1, n, offsets));
+          const t = new Telephone(ids(n), short, [], offsets);
+          expect(t.offsets).toEqual(offsets);
+          while (!t.done) playStep(t);
+          for (const chain of t.chains) expect(new Set(chain.map((e) => e.by)).size).toBe(steps);
+        }
+      });
+    }
+  }
+
+  it('varies who you get the pages from between games and steps', () => {
+    const firstJumps = new Set<number>();
+    const senders = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const offsets = handoffs(8, false, mulberry32(seed));
+      firstJumps.add(jumpAt(1, 8, offsets));
+      const t = new Telephone(ids(8), false, [], offsets);
+      playStep(t);
+      if (seed === 1) {
+        while (!t.done) {
+          senders.add(t.from('p0')!);
+          playStep(t);
+        }
+      }
+    }
+    expect(firstJumps.size).toBeGreaterThan(3);
+    // p0 gets the pages from several different people within one game
+    expect(senders.size).toBeGreaterThan(3);
+    expect(senders.has('p0')).toBe(false);
+  });
+
+  it('tells you who handed you the page', () => {
+    const t = new Telephone(ids(5), false, [], [0, 2, 4, 1, 3]);
+    expect(t.from('p0')).toBeNull();
+    expect(t.jump).toBe(0);
+    playStep(t);
+    expect(t.jump).toBe(2);
+    expect(t.from('p2')).toBe('p0');
+    expect(t.task('p2')?.prompt).toBe('p0 at step 0');
+    playStep(t);
+    expect(t.jump).toBe(2);
+    expect(t.from('p4')).toBe('p2');
+  });
+
+  it('falls back to one seat on per step for unusable offsets', () => {
+    for (const bad of [[1, 2, 3, 4], [0, 1, 1, 2], [0, 1, 2], [0, 1, 2, 9]]) {
+      expect(new Telephone(ids(4), false, [], bad).offsets).toEqual([0, 1, 2, 3]);
+    }
+  });
 
   it('seats players in a shuffled order', () => {
     const seats = seating(ids(8), mulberry32(4));

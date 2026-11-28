@@ -3593,6 +3593,22 @@ body.phone-body input {
 .ask-slider-ends span:last-child {
   text-align: right;
 }
+/* A live slider has no button: this line says whether your answer is in. */
+.ask-live {
+  margin: 4px 0 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 750;
+  font-size: 18px;
+  background: rgba(255, 255, 255, 0.08);
+  opacity: 0.85;
+}
+.ask-live.in {
+  background: color-mix(in srgb, var(--ask-accent, #ffc93c) 28%, transparent);
+  opacity: 1;
+}
 .ask-keys {
   flex: 1;
   display: grid;

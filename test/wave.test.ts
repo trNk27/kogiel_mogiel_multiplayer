@@ -265,12 +265,17 @@ describe('WaveMatch', () => {
     expect(m.submitGuess('zz', m.key, 50)).toBe('ignored');
     expect(m.submitGuess('p1', m.key, 'x')).toBe('rejected');
     expect(m.submitGuess('p1', m.key, 20)).toBe('ok');
+    // Moving the dial again counts: the latest spot is the guess (the same spot again changes nothing).
+    expect(m.submitGuess('p1', m.key, 80)).toBe('ok');
     expect(m.submitGuess('p1', m.key, 80)).toBe('ignored');
+    expect(m.guesses.get('p1')).toBe(80);
+    expect(m.submitGuess('p1', m.key, 20)).toBe('ok');
     expect(m.guesses.get('p1')).toBe(20);
-    // A late guess after the reveal does nothing.
+    // A late guess or change after the reveal does nothing.
     const key = m.key;
     m.advance();
     expect(m.submitGuess('p2', key, 50)).toBe('ignored');
+    expect(m.submitGuess('p1', key, 60)).toBe('ignored');
     expect(m.result!.guesses).toEqual({ p1: 20 });
   });
 

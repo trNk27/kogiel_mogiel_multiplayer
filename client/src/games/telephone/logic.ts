@@ -57,14 +57,55 @@ export function stepMs(step: number): number {
   return k === 'write' ? TEL_WRITE_MS : k === 'draw' ? TEL_DRAW_MS : TEL_DESCRIBE_MS;
 }
 
-/** The seat that works on chain `chain` at step `step` (chain c starts with seat c and moves one seat on per step). */
-export function seatFor(chain: number, step: number, seats: number): number {
-  return (chain + step) % seats;
+/**
+ * How far along the table every chain sits at each step: `offsets[s]` seats on from where it started.
+ * Step 0 is always 0 (you start your own chain); the others are distinct, so nobody gets the same
+ * chain twice and everyone has exactly one chain at every step. Without `offsets`, a chain simply
+ * moves one seat on per step.
+ */
+export type Offsets = readonly number[];
+
+/** The seat that works on chain `chain` at step `step`. */
+export function seatFor(chain: number, step: number, seats: number, offsets?: Offsets): number {
+  return (chain + (offsets?.[step] ?? step)) % seats;
 }
 
 /** The chain seat `seat` works on at step `step`. */
-export function chainFor(seat: number, step: number, seats: number): number {
-  return (((seat - step) % seats) + seats) % seats;
+export function chainFor(seat: number, step: number, seats: number, offsets?: Offsets): number {
+  const off = offsets?.[step] ?? step;
+  return (((seat - off) % seats) + seats) % seats;
+}
+
+/** How many seats on every chain jumps when step `step` starts (from step - 1). */
+export function jumpAt(step: number, seats: number, offsets?: Offsets): number {
+  if (step <= 0 || seats <= 0) return 0;
+  const a = offsets?.[step] ?? step;
+  const b = offsets?.[step - 1] ?? step - 1;
+  return (((a - b) % seats) + seats) % seats;
+}
+
+/**
+ * A random handoff order: the pages jump a different number of seats each step, so you don't
+ * always get them from (and pass them to) the same neighbour. Tries to avoid the same jump twice
+ * in a row (impossible with three players, where there are only two other seats to reach).
+ */
+export function handoffs(seats: number, short = false, rng: Rng = Math.random): number[] {
+  const steps = stepCount(seats, short);
+  if (steps <= 0) return [];
+  const others = Array.from({ length: seats - 1 }, (_, i) => i + 1);
+  const repeats = (o: number[]) => {
+    let r = 0;
+    for (let s = 2; s < o.length; s++) if (jumpAt(s, seats, o) === jumpAt(s - 1, seats, o)) r++;
+    return r;
+  };
+  let best: number[] = [];
+  let bestRepeats = Infinity;
+  for (let tries = 0; tries < 40 && bestRepeats > 0; tries++) {
+    const o = [0, ...shuffle(others, rng).slice(0, steps - 1)];
+    const r = repeats(o);
+    if (r < bestRepeats) [best, bestRepeats] = [o, r];
+  }
+  return best;
 }
 
 /** Clean up a typed sentence or guess. Returns '' if nothing usable is left. */
@@ -139,8 +180,9 @@ export interface ChainVotes {
 }
 
 /**
- * One game of Głuchy Telefon. `seats` is the fixed passing order (chain c belongs to seats[c]);
- * removed players keep their seat, and their steps are filled with placeholders.
+ * One game of Głuchy Telefon. `seats` is the seating (chain c belongs to seats[c]) and `offsets`
+ * says where every chain goes at each step (see `handoffs`); removed players keep their seat, and
+ * their steps are filled with placeholders.
  */
 export class Telephone {
   readonly steps: number;
@@ -154,14 +196,18 @@ export class Telephone {
 
   /** Seats played by an AI bot: they write, draw and guess, but don't vote. */
   readonly bots: ReadonlySet<string>;
+  /** offsets[s]: how many seats on from its owner every chain is at step s. */
+  readonly offsets: Offsets;
 
   constructor(
     readonly seats: readonly string[],
     short = false,
     bots: Iterable<string> = [],
+    offsets?: Offsets,
   ) {
     this.bots = new Set(bots);
     this.steps = stepCount(seats.length, short);
+    this.offsets = validOffsets(offsets, seats.length, this.steps) ? [...offsets] : Array.from({ length: this.steps }, (_, s) => s);
     this.chains = seats.map(() => []);
     this.votes = seats.map(() => new Map());
     this.fillLeft();
@@ -192,7 +238,19 @@ export class Telephone {
   chainOf(id: string): number {
     const seat = this.seatOf(id);
     if (seat < 0 || this.done) return -1;
-    return chainFor(seat, this.step, this.n);
+    return chainFor(seat, this.step, this.n, this.offsets);
+  }
+
+  /** How many seats on the pages jumped when the current step started (0 on the first step). */
+  get jump(): number {
+    return this.done ? 0 : jumpAt(this.step, this.n, this.offsets);
+  }
+
+  /** Who handed `id` the page they work on now (null on the first step, or if `id` isn't playing). */
+  from(id: string): string | null {
+    const chain = this.chainOf(id);
+    if (chain < 0 || this.step === 0) return null;
+    return this.seats[seatFor(chain, this.step - 1, this.n, this.offsets)] ?? null;
   }
 
   /** The entry handed on to step `step` of `chain` (the one before it). */
@@ -337,6 +395,13 @@ export class Telephone {
     }
     return out;
   }
+}
+
+/** `offsets` fits `steps` steps of `seats` seats: starts at 0, all distinct, all in range. */
+function validOffsets(offsets: Offsets | undefined, seats: number, steps: number): offsets is Offsets {
+  if (!offsets || offsets.length !== steps || (steps > 0 && offsets[0] !== 0)) return false;
+  if (!offsets.every((o) => Number.isInteger(o) && o >= 0 && o < seats)) return false;
+  return new Set(offsets).size === steps;
 }
 
 /** A random seating, so the chains pass in a fresh order each game. Bots sit at random places among the players. */

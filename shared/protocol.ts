@@ -1035,8 +1035,10 @@ export type AskInput =
   /**
    * A slider (sent as `{ t: 'ask', key, n }` on "Lock in"). `left`/`right` label the two ends. With
    * `dial`, it's a half circle you drag a needle around instead (min on the left, max on the right).
+   * With `live`, there is no button: every time you let go the value is sent, and you can keep moving
+   * it (`sent` is then the value the host has, and the slider starts there).
    */
-  | { k: 'slider'; min: number; max: number; step: number; start?: number; left?: string; right?: string; unit?: string; sent: number | null; button?: string; dial?: boolean }
+  | { k: 'slider'; min: number; max: number; step: number; start?: number; left?: string; right?: string; unit?: string; sent: number | null; button?: string; dial?: boolean; live?: boolean }
   /**
    * Big keys: every tap is sent straight away as `{ t: 'ask', key, i }` (e.g. Dzwonki's bells).
    * `off` greys them all out; `lit` lights one key (e.g. while the host plays a tune back).

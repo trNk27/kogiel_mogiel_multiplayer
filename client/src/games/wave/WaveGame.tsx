@@ -18,6 +18,8 @@ const INTRO_MS = 3800;
 const CLUE_GRACE_MS = 2000;
 /** Pause after the last answer before moving on. */
 const SETTLE_MS = 1000;
+/** Once every dial is placed, reveal after this long without anyone moving theirs. */
+const ALL_IN_MS = 3000;
 /** The dial opens, the markers swing in, then the points show. */
 const REVEAL_MS = 9000;
 const SHOW_POINTS_MS = 4200;
@@ -156,7 +158,12 @@ export class WaveGame implements Game {
 
   private maybeAdvance() {
     if (this.m.phase === 'clue' && this.m.clue !== null) this.after(SETTLE_MS, () => this.startGuess());
-    else if (this.m.phase === 'guess' && this.m.allGuessed(this.connected)) this.after(SETTLE_MS, () => this.startReveal());
+    else if (this.m.phase === 'guess' && this.m.allGuessed(this.connected)) {
+      // Everyone's dial is placed, but they can still nudge it: reveal once nobody has moved for a
+      // moment (every change starts the wait again), and never later than the guess timer.
+      const left = Math.max(0, this.endsAt - Date.now());
+      this.after(Math.min(ALL_IN_MS, left), () => this.startReveal());
+    }
   }
 
   // ---- phones ---------------------------------------------------------------------
@@ -172,7 +179,15 @@ export class WaveGame implements Game {
         return;
       }
     } else if (this.m.phase === 'guess') {
+      const first = !this.m.guesses.has(id);
       res = this.m.submitGuess(id, msg.key, msg.n);
+      if (res === 'ok' && !first) {
+        // Just moved it again: no fanfare, only this phone and the TV need to know.
+        this.host.refresh(id);
+        this.host.changed();
+        this.maybeAdvance();
+        return;
+      }
     }
     if (res !== 'ok') return;
     sound.lockIn();
@@ -232,7 +247,7 @@ export class WaveGame implements Game {
         if (psychic)
           return this.ask(id, {
             title: `“${m.clue}”`,
-            text: `Target ${m.target} · ${m.guesses.size} / ${m.guessers.length} locked in. No hints!`,
+            text: `Target ${m.target} · ${m.guesses.size} / ${m.guessers.length} placed. No hints!`,
             endsAt: this.endsAt,
             input: { k: 'none', mood: 'wow' },
           });
@@ -240,7 +255,7 @@ export class WaveGame implements Game {
           title: m.clue === NO_CLUE ? `${pName} gave no clue – guess!` : `“${m.clue}”`,
           text: `Where does it sit between ${sp.left} and ${sp.right}?`,
           endsAt: this.endsAt,
-          input: { k: 'slider', min: 0, max: 100, step: 1, start: 50, left: `← ${sp.left}`, right: `${sp.right} →`, sent: m.guesses.get(id) ?? null, button: 'Lock in', dial: true },
+          input: { k: 'slider', min: 0, max: 100, step: 1, start: 50, left: `← ${sp.left}`, right: `${sp.right} →`, sent: m.guesses.get(id) ?? null, dial: true, live: true },
         });
       case 'reveal':
       case 'scores': {
@@ -256,7 +271,7 @@ export class WaveGame implements Game {
           });
         }
         const g = r.guesses[id];
-        if (g === undefined) return this.ask(id, { title: 'You didn’t lock in!', text: `Target was ${r.target}`, input: { k: 'none', big: '+0', good: false, mood: 'sleep' } });
+        if (g === undefined) return this.ask(id, { title: 'You didn’t place the dial!', text: `Target was ${r.target}`, input: { k: 'none', big: '+0', good: false, mood: 'sleep' } });
         const d = Math.abs(g - r.target);
         return this.ask(id, {
           title: d === 0 ? 'Bullseye!' : `${d} off`,
@@ -276,7 +291,7 @@ export class WaveGame implements Game {
     this.onMessage(this.m.psychic, { t: 'ask', key: this.m.key, text });
   }
 
-  /** Every guesser locks in somewhere near (or far from) the target. */
+  /** Every guesser places the dial somewhere near (or far from) the target. */
   debugGuesses(spread = 15) {
     for (const id of this.m.guessers) this.onMessage(id, { t: 'ask', key: this.m.key, n: Math.round(this.m.target + (Math.random() * 2 - 1) * spread) });
   }
@@ -482,7 +497,7 @@ export class WaveGame implements Game {
             status = 'Psychic';
             cls = 'psychic';
           } else if (m.phase === 'guess') {
-            status = locked ? 'Locked in ✓' : 'Thinking…';
+            status = locked ? 'Placed ✓' : 'Thinking…';
             cls = locked ? 'done' : '';
           } else if (m.phase === 'reveal' && r) {
             status = r.guesses[id] === undefined ? 'No guess' : this.pointsOut ? `${r.guesses[id]}` : '…';
