@@ -15,6 +15,7 @@ import {
   gamesFor,
   RALLY_TRACKS,
   playerCountProblem,
+  botSeats,
   tournamentPool,
   tournamentProblem,
   isColorId,
@@ -780,7 +781,8 @@ export class HostController implements GameHost {
 
   startProblem(sel: Selection = this.selected) {
     if (sel === 'tournament') return tournamentProblem(this.connectedCount(), this.players.size, this.noTv, this.options.tourOff);
-    return playerCountProblem(gameInfo(sel), this.connectedCount(), this.players.size, this.noTv);
+    const bots = botSeats(sel, this.options, this.players.size, this.aiAvailable, this.noTv);
+    return playerCountProblem(gameInfo(sel), this.connectedCount(), this.players.size, this.noTv, bots);
   }
 
   /** Can the VIP pick this in the lobby? Tournaments need a TV. */

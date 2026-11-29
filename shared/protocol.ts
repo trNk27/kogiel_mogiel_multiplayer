@@ -301,10 +301,14 @@ export function gameMaxPlayers(info: GameInfo, noTv = false): number {
   return noTv ? DEFAULT_MAX_PLAYERS : (info.maxPlayers ?? DEFAULT_MAX_PLAYERS);
 }
 
-/** Why a game can't start with this many players in the room, or null if it can. */
-export function playerCountProblem(info: GameInfo, connected: number, inRoom: number, noTv = false): string | null {
+/**
+ * Why a game can't start with this many players in the room, or null if it can. `bots` are AI seats
+ * that count towards the minimum (Głuchy Telefon), as long as at least one person plays.
+ */
+export function playerCountProblem(info: GameInfo, connected: number, inRoom: number, noTv = false, bots = 0): string | null {
   if (noTv && !info.noTv) return `${info.title} needs a TV.`;
-  if (connected < info.minPlayers) return `${info.title} needs at least ${info.minPlayers} players.`;
+  if (connected < 1 || connected + bots < info.minPlayers)
+    return bots > 0 ? `${info.title} needs at least ${info.minPlayers} players and bots.` : `${info.title} needs at least ${info.minPlayers} players.`;
   const max = gameMaxPlayers(info, noTv);
   if (inRoom > max) return `${info.title} is for up to ${max} players.`;
   return null;
@@ -339,6 +343,20 @@ export interface LobbyOptions {
 
 /** Głuchy Telefon: most AI bots the VIP can seat. */
 export const TEL_MAX_BOTS = 4;
+
+/** Głuchy Telefon: how many bots join `humans` players when the VIP asked for `wanted`: never more seats than MAX_PLAYERS. */
+export function telBotSeats(humans: number, wanted: number): number {
+  const k = Math.max(0, Math.min(TEL_MAX_BOTS, Math.floor(Number(wanted) || 0)));
+  return Math.max(0, Math.min(k, MAX_PLAYERS - humans));
+}
+
+/**
+ * The AI bots that will take a seat if `game` starts now: only Głuchy Telefon has them, and only with
+ * a TV and the worker's AI switched on (`ai`).
+ */
+export function botSeats(game: GameId, options: LobbyOptions, humans: number, ai: boolean, noTv = false): number {
+  return game === 'telephone' && ai && !noTv ? telBotSeats(humans, options.telBots) : 0;
+}
 
 export const DEFAULT_OPTIONS: LobbyOptions = {
   powerups: false,

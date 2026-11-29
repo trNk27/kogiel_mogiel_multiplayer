@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DOODLE_SPACE, MAX_DOODLE_POINTS, type Stroke } from '../shared/protocol';
 import { nearestColor, strokesToSvg, svgToStrokes } from '../shared/svgStrokes';
 import { TEL_MAX_BOTS, Telephone, botIds, botName, botsFor, isBot, seating } from '../client/src/games/telephone/logic';
-import { MAX_PLAYERS } from '../shared/protocol';
+import { DEFAULT_OPTIONS, MAX_PLAYERS, botSeats, gameInfo, playerCountProblem } from '../shared/protocol';
 import { cleanLine, extractSvg, readAiRequest, runAi } from '../worker/ai';
 
 describe('svgToStrokes', () => {
@@ -154,6 +154,42 @@ describe('bots in Głuchy Telefon', () => {
     const i = t.chains[chain].findIndex((e) => e.by === 'bot:1');
     expect(t.vote(chain, 'a', i)).toBe(true);
     expect(t.scores()['bot:1']).toBe(100);
+  });
+
+  it('lets bots fill the seats when fewer than 3 people play', () => {
+    const info = gameInfo('telephone');
+    const opts = (telBots: number) => ({ ...DEFAULT_OPTIONS, telBots });
+    // Without bots (or without AI, or without a TV) it still needs three people.
+    expect(playerCountProblem(info, 2, 2)).toMatch(/at least 3/);
+    expect(botSeats('telephone', opts(2), 2, false)).toBe(0);
+    expect(botSeats('telephone', opts(2), 2, true, true)).toBe(0);
+    expect(botSeats('quiz', opts(2), 2, true)).toBe(0);
+    // One person and two bots, or two people and one bot, is enough.
+    expect(playerCountProblem(info, 1, 1, false, botSeats('telephone', opts(2), 1, true))).toBeNull();
+    expect(playerCountProblem(info, 2, 2, false, botSeats('telephone', opts(1), 2, true))).toBeNull();
+    expect(playerCountProblem(info, 1, 1, false, botSeats('telephone', opts(1), 1, true))).toMatch(/players and bots/);
+    // Bots alone don't make a game.
+    expect(playerCountProblem(info, 0, 1, false, 4)).not.toBeNull();
+    // Other games don't count bots.
+    expect(playerCountProblem(gameInfo('toty'), 1, 1, false, botSeats('toty', opts(4), 1, true))).not.toBeNull();
+  });
+
+  it('plays a whole game with one person and two bots', () => {
+    const bots = botIds(2);
+    const seats = seating(['me'], Math.random, bots);
+    const t = new Telephone(seats, false, bots);
+    expect(t.steps).toBe(3);
+    while (!t.done) {
+      for (const id of t.pending()) expect(t.kind === 'draw' ? t.submit(id, { strokes: [[0, 1, 1, 1]] }) : t.submit(id, { text: `hi from ${id}` })).toBe(true);
+      t.endStep();
+    }
+    for (let c = 0; c < t.n; c++) {
+      expect(t.canVote(c, 'me')).toBe(true);
+      expect(t.pendingVoters(c)).toEqual(['me']);
+      const i = t.canPick(c, 'me').indexOf(true);
+      expect(t.vote(c, 'me', i)).toBe(true);
+    }
+    expect(Object.values(t.scores()).reduce((a, b) => a + b, 0)).toBe(300);
   });
 
   it('caps a 12-player + 4-bot room at 8 steps per chain', () => {

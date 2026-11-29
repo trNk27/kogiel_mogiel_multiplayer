@@ -20,6 +20,7 @@ import {
   difficultyName,
   gameInfo,
   playerCountProblem,
+  botSeats,
   tournamentLength,
   tournamentPool,
   tournamentProblem,
@@ -235,7 +236,7 @@ function Lobby({ view, me, send }: Props<'lobby'>) {
   const selected = view.selected === 'tournament' ? null : gameInfo(view.selected);
   const connected = view.players.filter((p) => p.connected).length;
   const problem = selected
-    ? playerCountProblem(selected, connected, view.players.length, noTv)
+    ? playerCountProblem(selected, connected, view.players.length, noTv, botSeats(selected.id, view.options, view.players.length, !!view.ai, noTv))
     : tournamentProblem(connected, view.players.length, noTv, view.options.tourOff);
   const tourCount = tournamentLength(view.options.tourGames, tournamentPool(connected, view.players.length, view.options.tourOff).length);
   const canStart = problem === null;
@@ -337,7 +338,9 @@ function Lobby({ view, me, send }: Props<'lobby'>) {
               : `Switch on ${TOURNAMENT_MIN_GAMES}+ games`
             : max && view.players.length > max
               ? `Max ${max} players`
-              : `Needs ${selected.minPlayers}+ players`}
+              : selected.id === 'telephone' && view.ai && !noTv
+                ? `Needs ${selected.minPlayers}+ players or bots`
+                : `Needs ${selected.minPlayers}+ players`}
       </button>
       <div class="section-label">Players · {view.players.length}</div>
       <div class="plist">
