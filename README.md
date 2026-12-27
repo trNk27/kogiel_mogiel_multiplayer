@@ -34,7 +34,7 @@ the notch) are added around controls, never taken out of them.
 | **Szpieg** | A spy (*szpieg*) is hiding among you, like *The Chameleon*. Every phone shows the category and the secret word – except the spy’s, which shows only the category. Round a candlelit table everyone gives a one-word clue in turn, then votes. If the spy gets the most votes they get one guess at the word out of 16: right, and they steal the round. One round per player (up to 6), 32 categories. | 3–12 |
 | **Zgodni** | “In agreement”, like *Herd Mentality*: everyone types an answer to an open question (“A Polish city”, “Something Babcia always says”), and on a 3D meadow the answers run to signposts, where similar spellings herd together (diacritics, plurals, number words and small typos don’t matter). The single biggest herd scores a point each; a tie scores nobody. Exactly one player on their own gets the **Różowa Krowa** (pink cow), which costs 2 points at the end. 10 questions from 261. | 3–12 |
 | **Fala** | “The wave”, our take on *Wavelength*. One player is the Psychic and secretly sees a target on a spectrum (“Cold ↔ Hot”, “Babcia would approve ↔ Babcia would faint”). They type a clue; everyone else drags a needle on a half dial on their phone to where they think the target is. Within 4 scores 4, within 10 scores 3, within 17 scores 2, and the Psychic gets the average. Everyone is the Psychic once or twice (4–12 rounds). 160 spectra. | 2–12 |
-| **Głuchy Telefon** | The whisper game (“deaf telephone”), like *Gartic Phone*. Everyone writes a silly sentence; it’s passed on and drawn, the next player describes the drawing, the next draws that, and so on (up to 8 steps), everyone working at once. Then the TV replays every chain step by step so you can watch it go wrong, and the room votes for its favourite entry in each: 100 per vote. 193 starter sentences for **🎲 Pick for me**. Optionally up to four **🤖 AI bots** (Claude Haiku) take seats too (see *AI bots* below). | 3–12 |
+| **Głuchy Telefon** | The whisper game (“deaf telephone”), like *Gartic Phone*. Everyone writes a silly sentence; it’s passed on and drawn, the next player describes the drawing, the next draws that, and so on (up to 8 steps), everyone working at once. Then the TV replays every chain step by step so you can watch it go wrong, and the room votes for its favourite entry in each: 100 per vote. 193 starter sentences for **🎲 Pick for me**. Optionally up to four **🤖 AI bots** (Claude Haiku) take seats too, though they're switched off for now (see *AI bots* below). | 3–12 |
 | **Ankieta** | “The survey”, our take on *Guesspionage* – except the survey is the people in the room. Everyone secretly answers a yes/no question on their phone (“Have you ever eaten pierogi for breakfast?”). Then the **surveyor** guesses how many said yes, and everyone else bets: **more**, **exactly** or **fewer**? The answers flip over on the TV, anonymous, yes first. A spot-on guess is worth 1000 (less the further off, scaled to the size of the room); a right more/fewer bet 300, a right “exactly” 600. Everyone is the surveyor once (up to 6 rounds). 147 questions. | 3–12 |
 | **Pół na Pół** | “Half and half”, our take on *Split the Room*. Everyone gets their own dilemma with a blank (“You can fly, but ___. Would you take the power?”) and fills it in. Then the dilemmas go up one by one and everyone else votes **yes or no**. The author scores for **how evenly the room splits**: a perfect half-and-half is worth 1000, everyone agreeing nothing. Two rounds up to 8 players (the second pays double), one round from 9 up. 112 dilemmas, and **🎲 Fill it for me** has 50 of Babcia's. | 3–12 |
 | **Słownik** | “The dictionary”, our take on *Dictionarium*. A made-up word goes up (*Pierogrzmot, noun*). Everyone writes a **definition** and the room votes; the winner becomes official. Then everyone writes a **synonym** for it and votes, then uses the word **in a sentence** (any form of it counts, but it has to be there) and votes. 100 per vote, +200 for the best of each stage. Two words. 80 invented words. | 3–12 |
@@ -417,6 +417,9 @@ Share that single URL:
 
 ### AI bots in Głuchy Telefon
 
+> **Switched off for now.** `AI_BOTS_ON` in `worker/ai.ts` is `false`, so the lobby doesn't offer
+> the bots and `POST /api/ai` answers 503, even with a key. Set it back to `true` to bring them back.
+
 Up to four AI bots (Zenek, Halinka, Mietek and Grażynka 🤖), played by Claude Haiku 5.5, can play Głuchy Telefon with you:
 each writes a starting sentence, draws the sentences it is handed and guesses what the drawings show,
 and each gets its own chain. They don't vote, and the votes they get show on the final scores just
@@ -430,7 +433,7 @@ npx wrangler secret put ANTHROPIC_API_KEY    # locally: put ANTHROPIC_API_KEY=sk
 ```
 
 The VIP's phone then shows **🤖 AI bots: Off · 1 · 2 · 3 · 4** in the lobby when Głuchy
-Telefon is selected (it isn't offered without a key). Bots don't count towards the 3-player minimum. An optional `ANTHROPIC_MODEL` variable picks another
+Telefon is selected (it isn't offered without a key). Bots count towards the 3-player minimum, as long as at least one person plays. An optional `ANTHROPIC_MODEL` variable picks another
 Claude model (default `claude-haiku-5-5`). The bots also know Baja (from *Wybredna Baja*), an orange pomchi: she may turn up in
 their sentences now and then, and they'll recognise her in a drawing.
 

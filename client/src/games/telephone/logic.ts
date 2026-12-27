@@ -11,10 +11,10 @@ export interface TelSentence {
   text: string;
 }
 
-export const TEL_WRITE_MS = 40_000;
-export const TEL_DRAW_MS = 75_000;
-export const TEL_DESCRIBE_MS = 35_000;
-export const TEL_VOTE_MS = 15_000;
+export const TEL_WRITE_MS = 48_000;
+export const TEL_DRAW_MS = 90_000;
+export const TEL_DESCRIBE_MS = 42_000;
+export const TEL_VOTE_MS = 18_000;
 /** Longest sentence or guess. */
 export const TEL_MAX_TEXT = 60;
 /** Points per vote for your entry. */

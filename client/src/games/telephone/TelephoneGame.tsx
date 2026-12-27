@@ -35,10 +35,10 @@ const used = usedSet('telephone');
 /** Phones hand in what they have just before the deadline; give it time to arrive. */
 const GRACE_MS = 2500;
 /** "Pass it on!" between steps. */
-const PASS_MS = 2200;
+const PASS_MS = 2640;
 /** The vote result of a chain. */
-const VOTES_MS = 5500;
-const FINAL_MS = 7000;
+const VOTES_MS = 6600;
+const FINAL_MS = 8400;
 /** Once everyone is in, wait this long before moving on. */
 const ALL_IN_MS = 1200;
 

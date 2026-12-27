@@ -22,8 +22,14 @@ export interface AiEnv {
   ANTHROPIC_MODEL?: string;
 }
 
+/**
+ * The AI bots are switched off for now: the lobby doesn't offer them and /api/ai answers 503, even
+ * with a key. Set this back to true to bring them back.
+ */
+const AI_BOTS_ON = false;
+
 export function aiEnabled(env: AiEnv): boolean {
-  return !!env.ANTHROPIC_API_KEY;
+  return AI_BOTS_ON && !!env.ANTHROPIC_API_KEY;
 }
 
 /** Things to write about, so the bot's opening sentences don't all sound alike. */
