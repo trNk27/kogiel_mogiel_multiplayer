@@ -1,6 +1,7 @@
 import {
   CLOSE,
   DEFAULT_OPTIONS,
+  cleanTelTime,
   DIFFICULTIES,
   SIEGE_MODES,
   TEL_MAX_BOTS,
@@ -297,6 +298,7 @@ export class HostController implements GameHost {
     this.hostKey = saved.hostKey;
     if (this.selectable(saved.selected)) this.selected = saved.selected;
     this.options = { ...DEFAULT_OPTIONS, ...saved.options };
+    this.options.telTime = cleanTelTime(this.options.telTime);
     this.gamesPlayed = saved.gamesPlayed;
     this.vip = saved.vip ?? null;
     this.history = saved.history ?? [];
@@ -574,6 +576,11 @@ export class HostController implements GameHost {
           const v = Math.round(Number(m.value));
           if (!(v >= 0 && v <= TEL_MAX_BOTS)) return;
           this.options = { ...this.options, telBots: v };
+          sound.tick();
+        }
+        else if (m.key === 'telTime') {
+          if (typeof m.value !== 'number' || !Number.isFinite(m.value)) return;
+          this.options = { ...this.options, telTime: cleanTelTime(m.value) };
           sound.tick();
         }
         else if (m.key === 'track') {

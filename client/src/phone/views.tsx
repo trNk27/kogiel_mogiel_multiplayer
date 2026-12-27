@@ -9,6 +9,10 @@ import {
   RALLY_TRACKS,
   SIEGE_MODES,
   TEL_MAX_BOTS,
+  TEL_TIME_MAX,
+  TEL_TIME_MIN,
+  TEL_TIME_STEP,
+  telTimerMs,
   TOURNAMENT_CANDIDATES,
   TOURNAMENT_MAX_GAMES,
   TOURNAMENT_MIN_GAMES,
@@ -278,6 +282,17 @@ function Lobby({ view, me, send }: Props<'lobby'>) {
               ))}
             </div>
           </div>
+        )}
+        {view.selected === 'telephone' && (
+          <Slider
+            label="⏱️ Time per step"
+            hint="Writing, guessing and voting change with it"
+            min={TEL_TIME_MIN / TEL_TIME_STEP}
+            max={TEL_TIME_MAX / TEL_TIME_STEP}
+            value={view.options.telTime / TEL_TIME_STEP}
+            format={(v) => `${telTimerMs('draw', v * TEL_TIME_STEP) / 1000} s to draw`}
+            onChange={(v) => send({ t: 'option', key: 'telTime', value: v * TEL_TIME_STEP })}
+          />
         )}
         {view.selected === 'rally' && <TrackPicker value={view.options.track} onChange={(v) => send({ t: 'option', key: 'track', value: v })} />}
         {(view.selected === 'rally' || view.selected === 'premium' || tour) && (
