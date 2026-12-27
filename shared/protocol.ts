@@ -339,6 +339,28 @@ export interface LobbyOptions {
   tourParty: boolean;
   /** Głuchy Telefon: how many AI bots take a seat, 0 to 4 (needs ANTHROPIC_API_KEY on the worker). */
   telBots: number;
+  /** Głuchy Telefon: how long the timers run, in % of the original times (TEL_TIME_MIN to TEL_TIME_MAX). */
+  telTime: number;
+}
+
+/** Głuchy Telefon's timers at 100%: write, draw, describe and vote. */
+export const TEL_BASE_MS = { write: 40_000, draw: 75_000, describe: 35_000, vote: 15_000 } as const;
+export type TelTimer = keyof typeof TEL_BASE_MS;
+/** Głuchy Telefon timer setting (% of TEL_BASE_MS): the default, the range and the slider's step. */
+export const TEL_TIME_DEFAULT = 120;
+export const TEL_TIME_MIN = 100;
+export const TEL_TIME_MAX = 2 * TEL_TIME_DEFAULT;
+export const TEL_TIME_STEP = 10;
+
+/** A Głuchy Telefon setting as a valid one: on the slider's steps, within its range. */
+export function cleanTelTime(v: unknown): number {
+  const n = Math.round(Number(v) / TEL_TIME_STEP) * TEL_TIME_STEP;
+  return Number.isFinite(n) ? Math.max(TEL_TIME_MIN, Math.min(TEL_TIME_MAX, n)) : TEL_TIME_DEFAULT;
+}
+
+/** How long one Głuchy Telefon timer runs with the `telTime` setting, in whole seconds (as ms). */
+export function telTimerMs(timer: TelTimer, telTime: number = TEL_TIME_DEFAULT): number {
+  return Math.round((TEL_BASE_MS[timer] * cleanTelTime(telTime)) / 100 / 1000) * 1000;
 }
 
 /** Głuchy Telefon: most AI bots the VIP can seat. */
@@ -371,6 +393,7 @@ export const DEFAULT_OPTIONS: LobbyOptions = {
   tourOff: [],
   tourParty: false,
   telBots: 0,
+  telTime: TEL_TIME_DEFAULT,
 };
 
 /**

@@ -2,7 +2,7 @@
  * Głuchy Telefon – the pure rules: who works on which chain at every step, what they are handed,
  * timeouts and placeholders, and the favourite-entry votes. No DOM; driven by TelephoneGame.
  */
-import { DOODLE_COLORS, DOODLE_SPACE, DOODLE_WIDTHS, MAX_DOODLE_POINTS, TEL_MAX_BOTS, telBotSeats, type Stroke } from '../../../../shared/protocol';
+import { DOODLE_COLORS, DOODLE_SPACE, DOODLE_WIDTHS, MAX_DOODLE_POINTS, TEL_MAX_BOTS, TEL_TIME_DEFAULT, telBotSeats, telTimerMs, type Stroke } from '../../../../shared/protocol';
 import type { Rng } from '../rng';
 import { pickQuestions, shuffle } from '../quiz/logic';
 
@@ -11,10 +11,11 @@ export interface TelSentence {
   text: string;
 }
 
-export const TEL_WRITE_MS = 48_000;
-export const TEL_DRAW_MS = 90_000;
-export const TEL_DESCRIBE_MS = 42_000;
-export const TEL_VOTE_MS = 18_000;
+/** The timers at the default setting (the VIP can make them longer or shorter in the lobby). */
+export const TEL_WRITE_MS = telTimerMs('write');
+export const TEL_DRAW_MS = telTimerMs('draw');
+export const TEL_DESCRIBE_MS = telTimerMs('describe');
+export const TEL_VOTE_MS = telTimerMs('vote');
 /** Longest sentence or guess. */
 export const TEL_MAX_TEXT = 60;
 /** Points per vote for your entry. */
@@ -53,8 +54,12 @@ export function stepKind(step: number): StepKind {
 }
 
 export function stepMs(step: number): number {
-  const k = stepKind(step);
-  return k === 'write' ? TEL_WRITE_MS : k === 'draw' ? TEL_DRAW_MS : TEL_DESCRIBE_MS;
+  return stepMsAt(step, TEL_TIME_DEFAULT);
+}
+
+/** How long a step runs with the lobby's timer setting (`telTime`, % of the original times). */
+export function stepMsAt(step: number, telTime: number): number {
+  return telTimerMs(stepKind(step), telTime);
 }
 
 /**

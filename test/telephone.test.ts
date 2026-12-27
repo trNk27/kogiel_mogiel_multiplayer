@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import sentences from '../data/telephone.json';
-import { DOODLE_SPACE, type Stroke } from '../shared/protocol';
+import { DOODLE_SPACE, TEL_TIME_DEFAULT, TEL_TIME_MAX, TEL_TIME_MIN, cleanTelTime, telTimerMs, type Stroke } from '../shared/protocol';
 import { mulberry32 } from '../client/src/games/rng';
 import {
   LEFT_GAME,
@@ -9,6 +9,7 @@ import {
   TEL_DRAW_MS,
   TEL_MAX_POINTS,
   TEL_MAX_TEXT,
+  TEL_VOTE_MS,
   TEL_VOTE_POINTS,
   TEL_WRITE_MS,
   Telephone,
@@ -25,6 +26,7 @@ import {
   stepCount,
   stepKind,
   stepMs,
+  stepMsAt,
   type TelSentence,
 } from '../client/src/games/telephone/logic';
 
@@ -412,5 +414,23 @@ describe('text and drawings', () => {
       expect(revealMs(e)).toBeLessThanOrEqual(7000);
     }
     expect(revealMs(undefined)).toBe(0);
+  });
+});
+
+describe('the timer slider', () => {
+  it('runs from the original times to twice the default, in steps of 10%', () => {
+    expect([TEL_WRITE_MS, TEL_DRAW_MS, TEL_DESCRIBE_MS, TEL_VOTE_MS]).toEqual([48_000, 90_000, 42_000, 18_000]);
+    expect(TEL_TIME_MAX).toBe(2 * TEL_TIME_DEFAULT);
+    expect((['write', 'draw', 'describe', 'vote'] as const).map((k) => telTimerMs(k, TEL_TIME_MIN))).toEqual([40_000, 75_000, 35_000, 15_000]);
+    expect((['write', 'draw', 'describe', 'vote'] as const).map((k) => telTimerMs(k, TEL_TIME_MAX))).toEqual([96_000, 180_000, 84_000, 36_000]);
+    expect([0, 1, 2].map((s) => stepMsAt(s, 200))).toEqual([80_000, 150_000, 70_000]);
+  });
+
+  it('keeps a setting on the slider', () => {
+    expect(cleanTelTime(50)).toBe(TEL_TIME_MIN);
+    expect(cleanTelTime(999)).toBe(TEL_TIME_MAX);
+    expect(cleanTelTime(134)).toBe(130);
+    expect(cleanTelTime('x')).toBe(TEL_TIME_DEFAULT);
+    expect(cleanTelTime(undefined)).toBe(TEL_TIME_DEFAULT);
   });
 });

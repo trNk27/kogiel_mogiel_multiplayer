@@ -1,5 +1,5 @@
 import sentences from '../../../../data/telephone.json';
-import { PLAYER_COLORS, colorHex, type AiTask, type AskInput, type AskView, type Stroke, type ColorId, type PhoneMsg, type PhoneView } from '../../../../shared/protocol';
+import { PLAYER_COLORS, colorHex, telTimerMs, type AiTask, type AskInput, type AskView, type Stroke, type ColorId, type PhoneMsg, type PhoneView } from '../../../../shared/protocol';
 import type { Game, GameHost } from '../types';
 import { usedSet } from '../usedStore';
 import { Doodle } from '../toty/art';
@@ -9,7 +9,6 @@ import { sound } from '../../lib/sound';
 import {
   DRAW_ANYTHING,
   TEL_MAX_TEXT,
-  TEL_VOTE_MS,
   TEL_VOTE_POINTS,
   Telephone,
   botIds,
@@ -21,7 +20,7 @@ import {
   revealMs,
   seating,
   stepKind,
-  stepMs,
+  stepMsAt,
   type ChainVotes,
   type Entry,
   type StepKind,
@@ -71,6 +70,11 @@ export class TelephoneGame implements Game {
   private readonly botCalls = new Map<string, AbortController>();
   /** Bots that couldn't hand anything in this step: don't wait for them. */
   private readonly botsGaveUp = new Set<string>();
+
+  /** How long each vote runs, with the VIP's timer setting. */
+  private get voteMs() {
+    return telTimerMs('vote', this.host.options.telTime);
+  }
 
   constructor(
     private host: GameHost,
@@ -126,7 +130,7 @@ export class TelephoneGame implements Game {
   private startStep() {
     this.phase = 'step';
     this.key++;
-    const ms = stepMs(this.tel.step);
+    const ms = stepMsAt(this.tel.step, this.host.options.telTime);
     this.endsAt = Date.now() + ms;
     if (this.tel.step === 0) sound.go();
     else sound.reveal();
@@ -240,9 +244,9 @@ export class TelephoneGame implements Game {
   private startVote() {
     this.phase = 'vote';
     this.key++;
-    this.endsAt = Date.now() + TEL_VOTE_MS;
+    this.endsAt = Date.now() + this.voteMs;
     sound.bell();
-    this.after(TEL_VOTE_MS + 800, () => this.endVote());
+    this.after(this.voteMs + 800, () => this.endVote());
     this.update();
     this.maybeAdvance();
   }
@@ -479,7 +483,7 @@ export class TelephoneGame implements Game {
   private renderStep() {
     const passing = this.phase === 'pass';
     const kind = stepKind(this.tel.step);
-    const total = stepMs(this.tel.step);
+    const total = stepMsAt(this.tel.step, this.host.options.telTime);
     const heads: Record<StepKind, [string, string]> = {
       write: ['Write a silly sentence!', 'The next player has to draw it – then it goes round the room'],
       draw: ['Draw the sentence you were handed!', 'No letters or numbers – just your best doodle'],
@@ -635,7 +639,7 @@ export class TelephoneGame implements Game {
           </div>
           <div class="pill pill-cat">{results ? 'Favourites' : '⭐ Vote!'}</div>
           <div class="grow" />
-          {!results && <TimerRing key={`vt${this.chain}`} endsAt={this.endsAt} total={TEL_VOTE_MS} size={130} onTick={(s) => s <= 5 && s > 0 && sound.tick()} />}
+          {!results && <TimerRing key={`vt${this.chain}`} endsAt={this.endsAt} total={this.voteMs} size={130} onTick={(s) => s <= 5 && s > 0 && sound.tick()} />}
         </div>
         <h2 class="tel-vote-title">
           {results
